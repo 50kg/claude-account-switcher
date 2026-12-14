@@ -19,7 +19,7 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-const version = "1.0.0"
+const version = "1.0.1"
 
 // Helper processes started by the switcher itself, one flag each.
 const (
