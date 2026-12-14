@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"sync"
 	"unsafe"
@@ -19,18 +20,33 @@ import (
 // prefixed "v10" followed by a 12-byte nonce, the ciphertext and a GCM tag.
 
 var (
-	keyOnce sync.Once
-	keyVal  []byte
-	keyErr  error
+	keyMu  sync.Mutex
+	keyVal []byte
 )
 
+// appKey loads the key once. A failed read is not kept: the file can be
+// missing only until Claude has started, and the next check must find it
+// without a restart of the switcher.
 func appKey() ([]byte, error) {
-	keyOnce.Do(func() { keyVal, keyErr = loadAppKey() })
-	return keyVal, keyErr
+	keyMu.Lock()
+	defer keyMu.Unlock()
+	if keyVal == nil {
+		key, err := loadAppKey()
+		if err != nil {
+			return nil, err
+		}
+		keyVal = key
+	}
+	return keyVal, nil
 }
 
 func loadAppKey() ([]byte, error) {
 	data, err := os.ReadFile(claudeDesktop().localStatePath())
+	if errors.Is(err, os.ErrNotExist) {
+		// The system error stays at the end: it names the folder that was searched.
+		return nil, fmt.Errorf(tr("Claude's key file (Local State) was not found. Start Claude once, then try again: %w",
+			"找不到 Claude 的密钥文件 Local State，请先启动一次 Claude 再重试：%w"), err)
+	}
 	if err != nil {
 		return nil, err
 	}

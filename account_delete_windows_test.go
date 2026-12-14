@@ -24,10 +24,7 @@ func TestDeleteArchivedAccount(t *testing.T) {
 		}
 		return
 	}
-	keyOnce.Do(func() { keyVal = bytes.Repeat([]byte{0x42}, 32) })
-	if keyErr != nil {
-		t.Fatal(keyErr)
-	}
+	keyVal = bytes.Repeat([]byte{0x42}, 32)
 
 	t.Run("cleans credentials and preserves other accounts and chats", func(t *testing.T) {
 		s, d := deletionFixture(t)

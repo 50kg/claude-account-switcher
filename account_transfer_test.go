@@ -24,10 +24,7 @@ func TestAccountTransferSyntheticRoundTrip(t *testing.T) {
 		}
 		return
 	}
-	keyOnce.Do(func() { keyVal = bytes.Repeat([]byte{0x32}, 32) })
-	if keyErr != nil {
-		t.Fatal("synthetic key was not initialized")
-	}
+	keyVal = bytes.Repeat([]byte{0x32}, 32)
 	root := t.TempDir()
 	source := newSwitcher(filepath.Join(root, "source"))
 	account := &Account{UUID: "synthetic-migration-account", Org: "synthetic-org", Name: "虚构账号", Email: "synthetic@example.com", Plan: "Max", Note: "迁移备注 🚀"}

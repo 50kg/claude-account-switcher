@@ -22,19 +22,33 @@ import (
 // Microsoft Store app keeps it in %LOCALAPPDATA%\Claude-Data\claude_<publisher>
 // and leaves a .user-data-left marker behind. Older Store builds keep it in
 // their package folder, which processes started by that app see as
-// %APPDATA%\Claude. The folder with the newest config.json wins.
+// %APPDATA%\Claude.
 func claudeDesktop() desktop {
 	dirs, _ := filepath.Glob(filepath.Join(os.Getenv("LOCALAPPDATA"), "Packages", "Claude_*", "LocalCache", "Roaming", "Claude"))
 	moved, _ := filepath.Glob(filepath.Join(os.Getenv("LOCALAPPDATA"), "Claude-Data", "*"))
 	dirs = append(dirs, moved...)
 	dirs = append(dirs, filepath.Join(os.Getenv("APPDATA"), "Claude"))
-	best, newest := dirs[len(dirs)-1], time.Time{}
+	return desktop{dir: liveDataDir(dirs)}
+}
+
+// liveDataDir picks the folder with the newest config.json. The app writes
+// Local State before it can encrypt a sign-in, so a folder that has a
+// config.json but no Local State is a leftover: it only wins when no folder
+// has both. Without any config.json the last folder is the answer.
+func liveDataDir(dirs []string) string {
+	best, newest, complete := dirs[len(dirs)-1], time.Time{}, false
 	for _, dir := range dirs {
-		if info, err := os.Stat(filepath.Join(dir, "config.json")); err == nil && info.ModTime().After(newest) {
-			best, newest = dir, info.ModTime()
+		info, err := os.Stat(filepath.Join(dir, "config.json"))
+		if err != nil {
+			continue
+		}
+		key, err := os.Stat(filepath.Join(dir, "Local State"))
+		hasKey := err == nil && key.Mode().IsRegular()
+		if (hasKey && !complete) || (hasKey == complete && info.ModTime().After(newest)) {
+			best, newest, complete = dir, info.ModTime(), hasKey
 		}
 	}
-	return desktop{dir: best}
+	return best
 }
 
 // insideStoreApp reports whether this process was started by a Microsoft
